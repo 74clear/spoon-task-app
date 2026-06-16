@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>スプーンタスク</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #fff8f0;
+    --card: #ffffff;
+    --accent: #f4978e;
+    --accent-deep: #e07a5f;
+    --text: #4a3f35;
+    --muted: #9c8b7a;
+    --good: #74c69d;
+    --good-bg: #e9f7ef;
+    --warn: #f6bd60;
+    --warn-bg: #fef3da;
+    --border: #f1e3d3;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 14px 80px;
+  }
+
+  #root { max-width: 480px; margin: 0 auto; }
+
+  h1 { font-size: 1.4rem; font-weight: 800; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 10px rgba(180, 140, 100, 0.08);
+    border: 1px solid var(--border);
+  }
+
+  .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 12px; }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 999px;
+    font-weight: 700;
+    padding: 10px 16px;
+    font-size: 0.9rem;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.5; cursor: default; }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-deep); }
+  .btn-ghost { background: transparent; color: var(--accent-deep); border: 1.5px solid var(--accent); }
+  .btn-soft { background: #f5ede4; color: var(--text); }
+  .btn-good { background: var(--good); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+  .btn-block { width: 100%; }
+
+  input[type="text"], input[type="password"], input[type="number"], input[type="time"], select {
+    font-family: inherit;
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    font-size: 0.9rem;
+    outline: none;
+    color: var(--text);
+    background: #fffefb;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .col-gap { display: flex; flex-direction: column; gap: 10px; }
+
+  /* spoon gauge */
+  .spoon-gauge { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+  .spoon { font-size: 1.4rem; line-height: 1; opacity: 0.25; }
+  .spoon.filled { opacity: 1; }
+  .spoon.recovered { opacity: 1; filter: hue-rotate(80deg); }
+  .gauge-label { font-size: 0.82rem; color: var(--muted); }
+  .gauge-label b { color: var(--text); font-size: 1rem; }
+
+  /* check-in */
+  .emoji-grid { display: flex; justify-content: space-between; gap: 6px; margin: 14px 0; }
+  .emoji-btn {
+    flex: 1;
+    background: #f5ede4;
+    border-radius: 16px;
+    padding: 14px 4px;
+    text-align: center;
+    font-size: 1.6rem;
+    border: 2px solid transparent;
+  }
+  .emoji-btn small { display: block; font-size: 0.62rem; color: var(--muted); margin-top: 4px; font-weight: 600; }
+  .emoji-btn:hover { border-color: var(--accent); }
+
+  /* task list */
+  .task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .task:last-child { border-bottom: none; }
+  .task.done .task-name { text-decoration: line-through; color: var(--muted); }
+  .task.overload { background: var(--warn-bg); border-radius: 12px; padding: 12px; }
+  .check-circle {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--accent); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; color: #fff; background: transparent;
+  }
+  .check-circle.checked { background: var(--accent); }
+  .task-body { flex: 1; min-width: 0; }
+  .task-name { font-weight: 600; font-size: 0.92rem; }
+  .task-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+  .task-actions { display: flex; gap: 4px; }
+  .icon-btn {
+    background: transparent; border-radius: 8px; padding: 6px 8px; font-size: 0.85rem; color: var(--muted);
+  }
+  .icon-btn:hover { background: #f5ede4; }
+  .cost-pill {
+    background: #f5ede4; color: var(--accent-deep); font-weight: 700;
+    font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .empty-hint { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 14px 0; }
+
+  /* banners */
+  .banner {
+    border-radius: 14px; padding: 12px 14px; font-size: 0.85rem; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  }
+  .banner.gap { background: var(--good-bg); color: #2d6a4f; }
+  .banner.over { background: var(--warn-bg); color: #92651b; }
+
+  /* modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(74,63,53,0.4);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .modal {
+    background: var(--card); border-radius: 18px; padding: 22px; max-width: 360px; width: 100%;
+  }
+  .modal h3 { font-size: 1rem; margin-bottom: 8px; }
+  .modal p { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+
+  .tag { font-size: 0.66rem; background: #ffe8d6; color: #b5651d; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: #f5ede4; border-radius: 999px; padding: 7px 13px; font-size: 0.8rem; font-weight: 600;
+    border: none; cursor: pointer;
+  }
+  .chip:hover { background: var(--accent); color: #fff; }
+
+  .section-link { font-size: 0.78rem; color: var(--accent-deep); text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; font-weight: 600; }
+
+  details > summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] summary { margin-bottom: 10px; }
+
+  .recover-log-item { font-size: 0.78rem; color: var(--muted); padding: 4px 0; }
+  textarea { font-family: inherit; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+const STORAGE_KEY = "spoon-task-app-state-v1";
+const LEVELS = [
+  { pct: 20, emoji: "😣", label: "限界" },
+  { pct: 40, emoji: "😟", label: "しんどい" },
+  { pct: 60, emoji: "😐", label: "ふつう" },
+  { pct: 80, emoji: "🙂", label: "まあ元気" },
+  { pct: 100, emoji: "😄", label: "絶好調" },
+];
+const RECOVER_PRESETS = [
+  { label: "小休憩", emoji: "☕", amount: 1 },
+  { label: "仮眠", emoji: "😴", amount: 3 },
+  { label: "趣味タイム", emoji: "🎮", amount: 2 },
+  { label: "食事", emoji: "🍙", amount: 2 },
+];
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function nowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+function timeToMinutes(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function minutesToTime(min) {
+  min = ((min % 1440) + 1440) % 1440;
+  const h = Math.floor(min / 60), m = min % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+}
+
+function loadState() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { raw = null; }
+  if (!raw) {
+    raw = {
+      settings: { apiKey: "", spoonsMax: 10, dayEndHour: 22 },
+      routines: [],
+      backlog: [],
+      days: {},
+    };
+  }
+  if (!raw.days) raw.days = {};
+  if (!raw.backlog) raw.backlog = [];
+  if (!raw.routines) raw.routines = [];
+  if (!raw.settings) raw.settings = { apiKey: "", spoonsMax: 10, dayEndHour: 22 };
+  return raw;
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+let state = loadState();
+let ui = { showSettings: false, modal: null, busy: false, addError: "" };
+
+function ensureToday() {
+  const t = todayStr();
+  if (!state.days[t]) {
+    state.days[t] = { checkin: null, spoonsAvailable: 0, tasks: [], restLog: [] };
+  }
+  return state.days[t];
+}
+
+function spent(day) {
+  return day.tasks.filter(t => t.status === "active" || t.status === "done").reduce((s, t) => s + t.cost, 0);
+}
+function recovered(day) {
+  return day.restLog.reduce((s, r) => s + r.amount, 0);
+}
+function remaining(day) {
+  return day.spoonsAvailable - spent(day) + recovered(day);
+}
+
+function render() {
+  const root = document.getElementById("root");
+  const day = ensureToday();
+  let html = `<h1>🥄 スプーンタスク</h1><div class="subtitle">${todayStr()} ・ 無理しないでいきましょう</div>`;
+
+  if (ui.modal) html += renderModal();
+
+  if (!day.checkin) {
+    html += renderCheckin();
+  } else {
+    html += renderGapBanner(day);
+    html += renderGauge(day);
+    html += renderAddTask(day);
+    html += renderRoutines(day);
+    html += renderTaskList(day);
+    html += renderRecover(day);
+    html += renderBacklog();
+  }
+
+  html += renderSettingsToggle();
+  if (ui.showSettings) html += renderSettings();
+
+  root.innerHTML = html;
+  attachHandlers();
+}
+
+function renderCheckin() {
+  return `
+  <div class="card">
+    <h2>今朝の体調チェックイン</h2>
+    <p style="font-size:0.85rem;color:var(--muted);">今日使えるスプーンの割合を選んでください。無理に高く見積もらなくて大丈夫です。</p>
+    <div class="emoji-grid">
+      ${LEVELS.map(l => `<button class="emoji-btn" data-action="checkin" data-pct="${l.pct}">${l.emoji}<small>${l.label}</small></button>`).join("")}
+    </div>
+  </div>`;
+}
+
+function renderGauge(day) {
+  const max = day.spoonsAvailable;
+  const rem = remaining(day);
+  const filledCount = Math.max(0, Math.min(max, Math.ceil(rem)));
+  let spoons = "";
+  for (let i = 0; i < max; i++) {
+    spoons += `<span class="spoon ${i < filledCount ? "filled" : ""}">🥄</span>`;
+  }
+  const overBy = rem < 0 ? Math.abs(rem) : 0;
+  return `
+  <div class="card">
+    <div class="gauge-label">残りスプーン <b>${rem}</b> / ${max} ${overBy ? `<span class="tag">${overBy}オーバー</span>` : ""}</div>
+    <div class="spoon-gauge">${spoons}</div>
+    <button class="section-link" data-action="recheckin">体調を変更する</button>
+  </div>`;
+}
+
+function renderGapBanner(day) {
+  const dayEndMin = (state.settings.dayEndHour || 22) * 60;
+  const busy = day.tasks
+    .filter(t => t.time && t.status !== "deferred")
+    .map(t => [timeToMinutes(t.time), timeToMinutes(t.time) + (t.duration || 30)])
+    .sort((a, b) => a[0] - b[0]);
+  const now = nowMinutes();
+  let cursor = now;
+  let gap = null;
+  for (const [s, e] of busy) {
+    if (s > cursor && s - cursor >= 15) { gap = [cursor, s]; break; }
+    cursor = Math.max(cursor, e);
+  }
+  if (!gap && dayEndMin - cursor >= 15) gap = [cursor, dayEndMin];
+  if (!gap) return "";
+  return `
+  <div class="banner gap">
+    <span>☕ ${minutesToTime(gap[0])}〜${minutesToTime(gap[1])} に空き時間があります。休憩しませんか?</span>
+    <button class="btn-good btn-sm" data-action="open-recover">休憩する</button>
+  </div>`;
+}
+
+function renderAddTask(day) {
+  return `
+  <div class="card">
+    <h2>タスクを追加</h2>
+    <div class="col-gap">
+      <input type="text" id="task-name-input" placeholder="タスク名を入力 (例: メール返信)" />
+      <div class="row">
+        <input type="time" id="task-time-input" />
+        <button class="btn-primary" data-action="add-task" ${ui.busy ? "disabled" : ""}>${ui.busy ? "見積中…" : "AIで見積して追加"}</button>
+      </div>
+      ${ui.addError ? `<div style="color:#c0392b;font-size:0.78rem;">${ui.addError}</div>` : ""}
+    </div>
+  </div>`;
+}
+
+function renderRoutines(day) {
+  const todayRoutineIds = day.tasks.filter(t => t.routineId).map(t => t.routineId);
+  const remainingRoutines = state.routines.filter(r => !todayRoutineIds.includes(r.id));
+  return `
+  <div class="card">
+    <h2>ルーティン</h2>
+    ${remainingRoutines.length ? `<div class="chip-row">${remainingRoutines.map(r => `<button class="chip" data-action="add-routine" data-id="${r.id}">${r.name} (${r.cost}🥄)</button>`).join("")}</div>` : `<div class="empty-hint">今日のルーティンは追加済みです</div>`}
+    <div style="margin-top:10px;">
+      <button class="section-link" data-action="toggle-settings">ルーティンを編集する設定へ</button>
+    </div>
+  </div>`;
+}
+
+function statusLabel(t) {
+  if (t.status === "done") return "完了";
+  if (t.overload) return "無理して追加";
+  return "予定";
+}
+
+function renderTaskList(day) {
+  const tasks = day.tasks.filter(t => t.status !== "deferred").sort((a, b) => {
+    if (a.time && b.time) return a.time.localeCompare(b.time);
+    if (a.time) return -1;
+    if (b.time) return 1;
+    return a.createdAt - b.createdAt;
+  });
+  if (!tasks.length) return `<div class="card"><h2>今日のタスク</h2><div class="empty-hint">まだタスクがありません</div></div>`;
+  return `
+  <div class="card">
+    <h2>今日のタスク</h2>
+    ${tasks.map(t => `
+      <div class="task ${t.status === "done" ? "done" : ""} ${t.overload ? "overload" : ""}">
+        <button class="check-circle ${t.status === "done" ? "checked" : ""}" data-action="toggle-task" data-id="${t.id}">${t.status === "done" ? "✓" : ""}</button>
+        <div class="task-body">
+          <div class="task-name">${t.routineId ? "🔁 " : ""}${escapeHtml(t.name)}</div>
+          <div class="task-meta">${t.time ? t.time + " ・ " : ""}${statusLabel(t)}${t.reason ? " ・ " + escapeHtml(t.reason) : ""}</div>
+        </div>
+        <span class="cost-pill">${t.cost}🥄</span>
+        <div class="task-actions">
+          <button class="icon-btn" data-action="defer-task" data-id="${t.id}" title="保留にする">📥</button>
+          <button class="icon-btn" data-action="delete-task" data-id="${t.id}" title="削除">✕</button>
+        </div>
+      </div>
+    `).join("")}
+  </div>`;
+}
+
+function renderRecover(day) {
+  return `
+  <div class="card" id="recover-card">
+    <h2>休憩・回復を記録</h2>
+    <div class="chip-row">
+      ${RECOVER_PRESETS.map(p => `<button class="chip" data-action="recover" data-amount="${p.amount}" data-label="${p.label}">${p.emoji} ${p.label} (+${p.amount})</button>`).join("")}
+    </div>
+    ${day.restLog.length ? `<details style="margin-top:10px;"><summary>今日の回復ログ (${day.restLog.length})</summary>
+      ${day.restLog.map(r => `<div class="recover-log-item">${r.time} ・ ${escapeHtml(r.label)} +${r.amount}🥄</div>`).join("")}
+    </details>` : ""}
+  </div>`;
+}
+
+function renderBacklog() {
+  if (!state.backlog.length) return "";
+  return `
+  <div class="card">
+    <h2>保留リスト</h2>
+    ${state.backlog.map(b => `
+      <div class="task">
+        <div class="task-body">
+          <div class="task-name">${escapeHtml(b.name)}</div>
+          <div class="task-meta">保留中</div>
+        </div>
+        <span class="cost-pill">${b.cost}🥄</span>
+        <div class="task-actions">
+          <button class="icon-btn" data-action="restore-backlog" data-id="${b.id}" title="今日に戻す">↩️</button>
+          <button class="icon-btn" data-action="delete-backlog" data-id="${b.id}" title="削除">✕</button>
+        </div>
+      </div>
+    `).join("")}
+  </div>`;
+}
+
+function renderSettingsToggle() {
+  return `<button class="btn-soft btn-block" data-action="toggle-settings">⚙️ 設定</button>`;
+}
+
+function renderSettings() {
+  const s = state.settings;
+  return `
+  <div class="card">
+    <h2>設定</h2>
+    <div class="col-gap">
+      <div>
+        <label style="font-size:0.78rem;color:var(--muted);">Claude API キー (見積に使用・ブラウザのlocalStorageのみに保存されます)</label>
+        <input type="password" id="settings-apikey" value="${escapeAttr(s.apiKey)}" placeholder="sk-ant-..." />
+      </div>
+      <div>
+        <label style="font-size:0.78rem;color:var(--muted);">1日のスプーン上限</label>
+        <input type="number" id="settings-spoonsmax" value="${s.spoonsMax}" min="1" max="30" />
+      </div>
+      <div>
+        <label style="font-size:0.78rem;color:var(--muted);">1日の終了時刻 (空き時間判定に使用)</label>
+        <input type="number" id="settings-dayend" value="${s.dayEndHour}" min="0" max="23" />
+      </div>
+      <button class="btn-primary" data-action="save-settings">保存</button>
+    </div>
+
+    <h2 style="margin-top:18px;">ルーティン管理</h2>
+    <div class="col-gap">
+      ${state.routines.map(r => `
+        <div class="row" style="align-items:center;">
+          <span style="flex:2;font-size:0.85rem;">${escapeHtml(r.name)} (${r.cost}🥄)</span>
+          <button class="icon-btn" data-action="delete-routine" data-id="${r.id}">✕</button>
+        </div>
+      `).join("")}
+      <div class="row">
+        <input type="text" id="new-routine-name" placeholder="ルーティン名" />
+        <input type="number" id="new-routine-cost" placeholder="コスト" min="1" max="10" style="flex:0 0 80px;" />
+      </div>
+      <button class="btn-ghost" data-action="add-routine-def">ルーティンを追加</button>
+    </div>
+  </div>`;
+}
+
+function renderModal() {
+  const m = ui.modal;
+  if (m.type === "overload") {
+    return `
+    <div class="overlay" data-action="modal-backdrop">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h3>⚠️ 「${escapeHtml(m.name)}」(${m.cost}🥄) は今のスプーンでは厳しいかもしれません</h3>
+        <p>残りスプーンが足りません。今日は無理をしますか、それとも保留リストに送って今日はやらないことにしますか?</p>
+        <div class="col-gap">
+          <button class="btn-soft btn-block" data-action="confirm-overload-add">無理してでも今日やる</button>
+          <button class="btn-primary btn-block" data-action="confirm-overload-backlog">保留リストへ送る</button>
+          <button class="btn-ghost btn-block" data-action="cancel-modal">やめる</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  if (m.type === "manual-cost") {
+    return `
+    <div class="overlay" data-action="modal-backdrop">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h3>AI見積に失敗しました</h3>
+        <p>${escapeHtml(m.error || "")}<br>「${escapeHtml(m.name)}」のスプーンコストを自分で選んでください。</p>
+        <div class="chip-row">
+          ${[1,2,3,4,5].map(c => `<button class="chip" data-action="manual-cost-pick" data-cost="${c}">${c}🥄</button>`).join("")}
+        </div>
+        <button class="btn-ghost btn-block" style="margin-top:14px;" data-action="cancel-modal">キャンセル</button>
+      </div>
+    </div>`;
+  }
+  return "";
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+/* ---- actions ---- */
+
+function doCheckin(pct) {
+  const day = ensureToday();
+  const max = state.settings.spoonsMax;
+  day.checkin = { pct, timestamp: Date.now() };
+  day.spoonsAvailable = Math.max(1, Math.round(max * pct / 100));
+  saveState(); render();
+}
+
+async function estimateCost(name) {
+  const apiKey = state.settings.apiKey;
+  if (!apiKey) throw new Error("APIキーが設定されていません。設定画面で入力してください。");
+  const prompt = `あなたは「スプーン理論」に基づいて疲労コストを見積もるアシスタントです。スプーン理論とは、慢性的な疲労や体調不良を抱える人が1日に使える「スプーン」という単位のエネルギーが限られているという考え方です。
+以下のタスクについて、実行に必要な「スプーンコスト」を1〜5の整数で見積もってください。
+
+基準:
+1 = ごく軽い(5分以内、ほぼ自動的にできる。例: 水を飲む、メールを1件返す)
+2 = 軽い(15分程度の単純作業。例: 洗い物、簡単な掃除)
+3 = 普通(30分〜1時間程度、ある程度の集中力が必要。例: 買い物、書類整理)
+4 = 重い(1〜2時間、強い集中力や対人対応が必要。例: 会議、企画書作成)
+5 = とても重い(長時間または強いストレスを伴う。例: 大事な商談、引っ越し作業)
+
+タスク名: "${name}"
+
+JSON形式のみで回答してください。説明文や前置きは不要です。
+{"cost": <1-5の整数>, "reason": "<10〜20文字程度の短い理由>"}`;
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 200,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) {
+    const errBody = await res.text();
+    throw new Error("APIエラー (" + res.status + "): " + errBody.slice(0, 120));
+  }
+  const data = await res.json();
+  const text = data.content && data.content[0] && data.content[0].text || "";
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("AIの応答を解析できませんでした");
+  const parsed = JSON.parse(match[0]);
+  let cost = parseInt(parsed.cost, 10);
+  if (!Number.isFinite(cost) || cost < 1) cost = 1;
+  if (cost > 5) cost = 5;
+  return { cost, reason: parsed.reason || "" };
+}
+
+function placeTask(day, taskData) {
+  const rem = remaining(day);
+  if (taskData.cost > rem) {
+    ui.modal = { type: "overload", pending: taskData, name: taskData.name, cost: taskData.cost };
+    render();
+  } else {
+    day.tasks.push(Object.assign({ id: uid(), status: "active", createdAt: Date.now() }, taskData));
+    saveState(); render();
+  }
+}
+
+async function handleAddTask() {
+  const nameInput = document.getElementById("task-name-input");
+  const timeInput = document.getElementById("task-time-input");
+  const name = nameInput.value.trim();
+  if (!name) return;
+  const time = timeInput.value || null;
+  ui.busy = true; ui.addError = ""; render();
+  const day = ensureToday();
+  try {
+    const { cost, reason } = await estimateCost(name);
+    ui.busy = false;
+    placeTask(day, { name, cost, reason, time, duration: 30 });
+  } catch (e) {
+    ui.busy = false;
+    ui.modal = { type: "manual-cost", name, time, error: e.message };
+    render();
+  }
+}
+
+function attachHandlers() {
+  const nameInput = document.getElementById("task-name-input");
+  if (nameInput) {
+    nameInput.addEventListener("keydown", e => { if (e.key === "Enter") handleAddTask(); });
+  }
+
+  document.querySelectorAll("[data-action]").forEach(el => {
+    el.addEventListener("click", e => {
+      const action = el.getAttribute("data-action");
+      const id = el.getAttribute("data-id");
+      const day = ensureToday();
+      switch (action) {
+        case "checkin":
+          doCheckin(parseInt(el.getAttribute("data-pct"), 10));
+          break;
+        case "recheckin":
+          day.checkin = null; saveState(); render();
+          break;
+        case "add-task":
+          handleAddTask();
+          break;
+        case "toggle-task": {
+          const t = day.tasks.find(x => x.id === id);
+          if (t) t.status = t.status === "done" ? "active" : "done";
+          saveState(); render();
+          break;
+        }
+        case "defer-task": {
+          const idx = day.tasks.findIndex(x => x.id === id);
+          if (idx >= 0) {
+            const [t] = day.tasks.splice(idx, 1);
+            state.backlog.push({ id: t.id, name: t.name, cost: t.cost, reason: t.reason });
+          }
+          saveState(); render();
+          break;
+        }
+        case "delete-task": {
+          day.tasks = day.tasks.filter(x => x.id !== id);
+          saveState(); render();
+          break;
+        }
+        case "add-routine": {
+          const r = state.routines.find(x => x.id === id);
+          if (r) placeTask(day, { name: r.name, cost: r.cost, routineId: r.id, time: r.time || null, duration: 30 });
+          break;
+        }
+        case "recover": {
+          const amount = parseInt(el.getAttribute("data-amount"), 10);
+          const label = el.getAttribute("data-label");
+          day.restLog.push({ id: uid(), amount, label, time: minutesToTime(nowMinutes()) });
+          saveState(); render();
+          break;
+        }
+        case "open-recover": {
+          const card = document.getElementById("recover-card");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+          break;
+        }
+        case "restore-backlog": {
+          const idx = state.backlog.findIndex(x => x.id === id);
+          if (idx >= 0) {
+            const [b] = state.backlog.splice(idx, 1);
+            placeTask(day, { name: b.name, cost: b.cost, reason: b.reason });
+          }
+          saveState(); render();
+          break;
+        }
+        case "delete-backlog":
+          state.backlog = state.backlog.filter(x => x.id !== id);
+          saveState(); render();
+          break;
+        case "toggle-settings":
+          ui.showSettings = !ui.showSettings; render();
+          break;
+        case "save-settings": {
+          state.settings.apiKey = document.getElementById("settings-apikey").value.trim();
+          state.settings.spoonsMax = Math.max(1, parseInt(document.getElementById("settings-spoonsmax").value, 10) || 10);
+          state.settings.dayEndHour = Math.max(0, Math.min(23, parseInt(document.getElementById("settings-dayend").value, 10) || 22));
+          saveState(); render();
+          break;
+        }
+        case "add-routine-def": {
+          const nameEl = document.getElementById("new-routine-name");
+          const costEl = document.getElementById("new-routine-cost");
+          const name = nameEl.value.trim();
+          let cost = parseInt(costEl.value, 10);
+          if (!name) break;
+          if (!Number.isFinite(cost) || cost < 1) cost = 1;
+          if (cost > 10) cost = 10;
+          state.routines.push({ id: uid(), name, cost });
+          saveState(); render();
+          break;
+        }
+        case "delete-routine":
+          state.routines = state.routines.filter(x => x.id !== id);
+          saveState(); render();
+          break;
+        case "confirm-overload-add": {
+          const p = ui.modal.pending;
+          day.tasks.push(Object.assign({ id: uid(), status: "active", overload: true, createdAt: Date.now() }, p));
+          ui.modal = null; saveState(); render();
+          break;
+        }
+        case "confirm-overload-backlog": {
+          const p = ui.modal.pending;
+          state.backlog.push({ id: uid(), name: p.name, cost: p.cost, reason: p.reason });
+          ui.modal = null; saveState(); render();
+          break;
+        }
+        case "manual-cost-pick": {
+          const cost = parseInt(el.getAttribute("data-cost"), 10);
+          const p = ui.modal;
+          ui.modal = null;
+          placeTask(day, { name: p.name, cost, time: p.time || null, duration: 30 });
+          break;
+        }
+        case "cancel-modal":
+        case "modal-backdrop":
+          ui.modal = null; render();
+          break;
+      }
+    });
+  });
+}
+
+render();
+setInterval(render, 60000);
+</script>
+</body>
+</html>
